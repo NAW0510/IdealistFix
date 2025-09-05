@@ -14,8 +14,8 @@ import { auth } from "../firebaseConfig";
 
 export default function Login() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("aaa@gmail.com");
+  const [password, setPassword] = useState("abcdefghi");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
 

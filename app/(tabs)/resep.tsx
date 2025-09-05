@@ -1,7 +1,6 @@
 // App.js
-import { GoogleGenerativeAI } from "@google/generative-ai";
 import Constants from "expo-constants";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -14,56 +13,92 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { getAuth } from "firebase/auth";
+
+ const getChatHistory = async () => {
+   const auth = getAuth();
+   const user = auth.currentUser;
+   console.log("Current User:", auth);
+   try {
+     const res = await fetch(`http://10.0.2.2:3000/api/init?uid=${user?.uid}`);
+     const data = await res.json();
+     return data;
+   } catch (error) {
+     console.error("Error fetching chat history:", error);
+     return [];
+   }
+ };
+
+ 
+const callGenerateAPI = async (prompt : string) => {
+  const auth = getAuth();
+  const user = auth.currentUser;
+  console.log("Current User:", auth);
+    try {
+      const res = await fetch("http://10.0.2.2:3000/api/generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prompt, uid: user?.uid }),
+      });
+
+      const data = await res.json();
+      return(data.result);
+    } catch (error) {
+      console.error("API error:", error);
+      return("Error calling API");
+    }
+  };
 
 
 type ChatMessage = {
-  role: "user" | "model";
-  parts: { text: string }[];
+  role: "user" | "assistant" | "system";
+  content: string;
 };
 
 // Safely access the API key
-const apiKey = Constants.expoConfig?.extra?.geminiApiKey ?? "";
+
+const apiKey = Constants.expoConfig?.extra?.OPENROUTER_API_KEY ?? "";
+console.log("API Key:", apiKey);
+
 if (!apiKey) {
-  Alert.alert("Error", "Gemini API Key is missing. Please check your .env file and app.config.js");
+
+  Alert.alert("Error", "OpenRouter API Key is missing. Please check your .env file and app.config.js");
 }
 
-const genAI = new GoogleGenerativeAI(apiKey);
+//const genAI = new GoogleGenerativeAI(apiKey);
 // SESUDAH (Nama model yang benar)
-const model = genAI.getGenerativeModel({ model: "gemini-1.5-pro-latest" });
+//const model = genAI.getGenerativeModel({ model: "gemini-1.5-pro-latest" });
 export default function App() {
+
   const [chatHistory, setChatHistory] = useState<ChatMessage[]>([]);
+  
   
   // --- This is the logic you were missing ---
   const [userInput, setUserInput] = useState("");
   const [loading, setLoading] = useState(false);
-
+  useEffect(() => {
+    const fetchData = async () => {
+      const history = await getChatHistory();
+      setChatHistory(history);
+    };
+    fetchData();
+  }, []);
   const handleSendMessage = async () => {
     if (!userInput.trim()) return;
+    
 
     setLoading(true);
-    const userMessage: ChatMessage = { role: "user", parts: [{ text: userInput }] };
-    
+    const text = await callGenerateAPI(userInput);
+  
     // Optimistically update UI
-    setChatHistory((prevHistory) => [...prevHistory, userMessage]);
+    setChatHistory(text);
     setUserInput("");
 
-    try {
-     const chat = model.startChat({
-  history: chatHistory, // Pass the history directly
-});
 
-      const result = await chat.sendMessage(userInput);
-      const response = result.response;
-      const modelMessage: ChatMessage = { role: "model", parts: [{ text: response.text() }] };
-
-      // Update with model's response
-      setChatHistory((prevHistory) => [...prevHistory, modelMessage]);
-    } catch (error) {
-      console.error("Error sending message:", error);
-      Alert.alert("Error", "Failed to get a response from the AI.");
-    } finally {
       setLoading(false);
-    }
+    
   };
   // --- End of missing logic ---
   
@@ -74,7 +109,7 @@ export default function App() {
         item.role === "user" ? styles.userMessage : styles.modelMessage,
       ]}
     >
-      <Text style={styles.chatText}>{item.parts[0].text}</Text>
+      <Text style={styles.chatText}>{item.content}</Text>
     </View>
   );
 
@@ -136,7 +171,7 @@ const styles = StyleSheet.create({
   },
   chatText: {
     fontSize: 16,
-    color: 'white' // Assuming user messages have light text
+    color: 'black' // Assuming user messages have light text
     // Note: This makes model message text invisible. You'll want to adjust this.
   },
   loadingIndicator: {

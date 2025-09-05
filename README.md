@@ -52,3 +52,6 @@ Join our community of developers creating universal apps.
 =======
 # Idealist
 >>>>>>> 796311a6f70aab6da75e5e1a40c3cbb04e51d986
+
+
+sdk.dir=C:/Users/ngura/AppData/Local/Android/Sdk
